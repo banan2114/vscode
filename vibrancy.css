@@ -1,0 +1,50 @@
+/* --- Всплывающие окна и контекстные меню --- */
+:root,
+.monaco-workbench,
+.context-view,
+.context-view * {
+  --vscode-menu-background: #181818c0 !important;
+  --vscode-menu-border: #ffffff14 !important;
+  --vscode-menu-separatorBackground: #ffffff14 !important;
+  --vscode-menu-selectionBackground: #ffffff18 !important;
+  --vscode-quickInput-background: #181818c0 !important;
+  --vscode-editorWidget-background: #181818c0 !important;
+  --vscode-editorSuggestWidget-background: #181818c0 !important;
+  --vscode-editorHoverWidget-background: #181818c0 !important;
+  --vscode-notifications-background: #181818c0 !important;
+}
+
+/* --- Стекло: размытие + затемнение того, что под окном --- */
+.quick-input-widget,
+.monaco-hover,
+.suggest-widget,
+.editor-widget.find-widget,
+.notification-toast,
+.context-view,
+.context-view > * {
+  backdrop-filter: blur(40px) saturate(160%) brightness(0.6) !important;
+  border-radius: var(--vscode-cornerRadius-large, 8px);
+}
+
+/* --- Верхняя строка иконок в боковой панели --- */
+html body .monaco-workbench .part.sidebar :is(
+  .composite.title,
+  .header-or-footer,
+  .composite-bar-container,
+  .composite-bar,
+  .composite-bar .monaco-action-bar,
+  .composite-bar .action-item
+) {
+  background: transparent !important;
+}
+
+html body .monaco-workbench .part.sidebar .composite-bar .action-item.checked {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border-radius: 6px;
+}
+
+/* --- Боковая панель без рамки и тени --- */
+html body .monaco-workbench .part.sidebar {
+  border: none !important;
+  box-shadow: none !important;
+}
