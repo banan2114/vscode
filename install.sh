@@ -6,10 +6,11 @@
 #   ./install.sh --sections core,tools,lua --editor codium
 #
 # Options:
-#   --sections a,b   sections from extensions.txt (core is always included,
-#                    "personal" is skipped unless listed)
+#   --sections a,b   sections from extensions.txt; "all" = everything,
+#                    including "personal" (core is always included)
 #   --minimal        core only (theme, icons, blur)
 #   --editor NAME    code | code-insiders | codium | cursor   (default: code)
+#   --install-font   install Cascadia Code via brew (macOS)
 #   --skip-extensions, --skip-settings, --dry-run
 
 set -euo pipefail
@@ -26,7 +27,7 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 fi
 
-SECTIONS=""; MINIMAL=0; EDITOR_NAME="code"; SKIP_EXT=0; SKIP_SET=0; DRY=0
+SECTIONS=""; MINIMAL=0; EDITOR_NAME="code"; SKIP_EXT=0; SKIP_SET=0; DRY=0; FONT=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --sections) SECTIONS="$2"; shift 2 ;;
@@ -35,7 +36,8 @@ while [ $# -gt 0 ]; do
     --skip-extensions) SKIP_EXT=1; shift ;;
     --skip-settings) SKIP_SET=1; shift ;;
     --dry-run) DRY=1; shift ;;
-    -h|--help) sed -n '2,13p' "$0" 2>/dev/null || true; exit 0 ;;
+    --install-font) FONT=1; shift ;;
+    -h|--help) sed -n '2,14p' "$0" 2>/dev/null || true; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
@@ -83,6 +85,7 @@ if [ "$SKIP_EXT" = 0 ]; then
   ALL_SECTIONS="$(printf '%s\n' "$LIST" | sed -nE 's/^#[[:space:]]*\[([A-Za-z0-9_-]+)\].*/\1/p' | tr 'A-Z' 'a-z')"
 
   if [ "$MINIMAL" = 1 ]; then WANTED="core"
+  elif [ "$(printf '%s' "$SECTIONS" | tr 'A-Z' 'a-z' | tr -d ' ')" = "all" ]; then WANTED="$ALL_SECTIONS"
   elif [ -n "$SECTIONS" ]; then WANTED="core $(printf '%s' "$SECTIONS" | tr ',' ' ' | tr 'A-Z' 'a-z')"
   else WANTED="$(printf '%s\n' "$ALL_SECTIONS" | grep -vx personal)"; fi
   WANTED="$(printf '%s\n' $WANTED | awk '!seen[$0]++')"
@@ -138,9 +141,22 @@ fi
 step "Font"
 if command -v fc-list >/dev/null 2>&1 && fc-list | grep -qi "Cascadia Code"; then ok "Cascadia Code is installed"
 elif [ "$(uname)" = "Darwin" ] && ls "$HOME/Library/Fonts" /Library/Fonts 2>/dev/null | grep -qi cascadia; then ok "Cascadia Code is installed"
+elif [ "$FONT" = 1 ]; then
+  if [ "$(uname)" = "Darwin" ]; then
+    if command -v brew >/dev/null 2>&1; then
+      if [ "$DRY" = 1 ]; then ok "would run: brew install --cask font-cascadia-code"
+      elif brew install --cask font-cascadia-code >/dev/null 2>&1; then ok "Cascadia Code installed"
+      else warn "brew install failed - download the font manually"; fi
+    else warn "Homebrew not found. Install it from https://brew.sh, then re-run with --install-font"; fi
+  elif [ "$DRY" = 1 ]; then
+    ok "Cascadia Code not found; --install-font has no package for this OS - see the release page"
+  else
+    warn "Cascadia Code not found; --install-font has no package for this OS"
+    warn "Download: https://github.com/microsoft/cascadia-code/releases"
+  fi
 else
   warn "Cascadia Code not found: https://github.com/microsoft/cascadia-code/releases"
-  [ "$(uname)" = "Darwin" ] && warn "or: brew install --cask font-cascadia-code"
+  [ "$(uname)" = "Darwin" ] && warn "or: brew install --cask font-cascadia-code (or run with --install-font)"
 fi
 
 step "Almost done - enable the blur manually:"
