@@ -1,12 +1,7 @@
-/* --- Всплывающие окна и контекстные меню --- */
+/* --- Цвета всплывающих окон (стекло) --- */
 :root,
 .monaco-workbench,
-.context-view,
-.context-view * {
-  --vscode-menu-background: #181818c0 !important;
-  --vscode-menu-border: #ffffff14 !important;
-  --vscode-menu-separatorBackground: #ffffff14 !important;
-  --vscode-menu-selectionBackground: #ffffff18 !important;
+.monaco-editor {
   --vscode-quickInput-background: #181818c0 !important;
   --vscode-editorWidget-background: #181818c0 !important;
   --vscode-editorSuggestWidget-background: #181818c0 !important;
@@ -14,14 +9,23 @@
   --vscode-notifications-background: #181818c0 !important;
 }
 
-/* --- Стекло: размытие + затемнение того, что под окном --- */
+/* --- Контекстные меню (во всех местах, включая редактор) --- */
+:root,
+.monaco-workbench,
+.monaco-editor,
+.shadow-root-host {
+  --vscode-menu-background: #181818f2 !important;
+  --vscode-menu-border: #ffffff14 !important;
+  --vscode-menu-separatorBackground: #ffffff14 !important;
+  --vscode-menu-selectionBackground: #ffffff18 !important;
+}
+
+/* --- Размытие под окнами (кроме контекстных меню) --- */
 .quick-input-widget,
 .monaco-hover,
 .suggest-widget,
 .editor-widget.find-widget,
-.notification-toast,
-.context-view,
-.context-view > * {
+.notification-toast {
   backdrop-filter: blur(40px) saturate(160%) brightness(0.6) !important;
   border-radius: var(--vscode-cornerRadius-large, 8px);
 }
