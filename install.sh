@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs banan2114's VS Code setup on macOS / Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/banan2114/vscode-config/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/banan2114/vscode/main/install.sh | bash
 #   curl -fsSL .../install.sh | bash -s -- --minimal
 #   ./install.sh --sections core,tools,lua --editor codium
 #
@@ -15,9 +15,9 @@
 set -euo pipefail
 
 # ---------------------------------------------------------------- config ---
-REPO="banan2114/vscode-config"   # <-- your GitHub "user/repo"
+REPO="banan2114/vscode"   # <-- your GitHub "user/repo"
 BRANCH="main"
-CSS_DIR="$HOME/.vscode-config"
+CSS_DIR="$HOME/.vscode"
 # --------------------------------------------------------------------------
 
 RAW_BASE="https://raw.githubusercontent.com/$REPO/$BRANCH"

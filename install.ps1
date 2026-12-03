@@ -5,15 +5,15 @@
 .DESCRIPTION
   - installs extensions from extensions.txt (already installed ones are skipped);
   - backs up your current settings.json and replaces it;
-  - copies vibrancy.css to %USERPROFILE%\.vscode-config\ and writes its path into settings.
+  - copies vibrancy.css to %USERPROFILE%\.vscode\ and writes its path into settings.
 
   Works both from a cloned repo and straight from GitHub (irm | iex).
 
 .EXAMPLE
-  irm https://raw.githubusercontent.com/banan2114/vscode-config/main/install.ps1 | iex
+  irm https://raw.githubusercontent.com/banan2114/vscode/main/install.ps1 | iex
 
 .EXAMPLE
-  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/banan2114/vscode-config/main/install.ps1))) -Minimal
+  & ([scriptblock]::Create((irm https://raw.githubusercontent.com/banan2114/vscode/main/install.ps1))) -Minimal
 
 .EXAMPLE
   .\install.ps1 -Sections core,tools,lua
@@ -35,9 +35,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 # ---------------------------------------------------------------- config ---
-$Repo    = 'banan2114/vscode-config'   # <-- your GitHub "user/repo"
+$Repo    = 'banan2114/vscode'   # <-- your GitHub "user/repo"
 $Branch  = 'main'
-$CssDir  = Join-Path $HOME '.vscode-config'
+$CssDir  = Join-Path $HOME '.vscode'
 # --------------------------------------------------------------------------
 
 $RawBase = "https://raw.githubusercontent.com/$Repo/$Branch"
