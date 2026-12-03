@@ -5,7 +5,8 @@
 .DESCRIPTION
   - installs extensions from extensions.txt (already installed ones are skipped);
   - backs up your current settings.json and replaces it;
-  - copies vibrancy.css to %USERPROFILE%\.vscode\ and writes its path into settings.
+  - copies vibrancy.css to %USERPROFILE%\.vscode\ and writes its path into settings;
+  - checks for Cascadia Code and can install it when the font is missing.
 
   Works both from a cloned repo and straight from GitHub (irm | iex).
 
@@ -17,9 +18,13 @@
 
 .EXAMPLE
   .\install.ps1 -Sections core,tools,lua
+
+.EXAMPLE
+  .\install.ps1 -InstallFont
 #>
 param(
-  # Sections from extensions.txt to install. Empty = all except "personal". "core" is always included.
+  # Sections from extensions.txt to install. Empty = all except "personal".
+  # "all" = everything, including "personal". "core" is always included.
   [string[]]$Sections = @(),
   # Install only the "core" section (theme, icons, blur).
   [switch]$Minimal,
@@ -28,6 +33,8 @@ param(
   [string]$Editor = 'code',
   [switch]$SkipExtensions,
   [switch]$SkipSettings,
+  # Install Cascadia Code with winget if the font is missing.
+  [switch]$InstallFont,
   # Show what would be done without changing anything.
   [switch]$DryRun
 )
@@ -85,7 +92,8 @@ function Resolve-Editor([string]$name) {
     }
     'cursor' {
       @{ Dir = 'Cursor'; Cli = 'cursor'; Fallback = @(
-        "$env:LOCALAPPDATA\Programs\cursor\resources\app\bin\cursor.cmd") }
+        "$env:LOCALAPPDATA\Programs\cursor\resources\app\bin\cursor.cmd",
+        "$env:ProgramFiles\Cursor\resources\app\bin\cursor.cmd") }
     }
   }
 
@@ -150,6 +158,7 @@ if (-not $SkipExtensions) {
   $list = Read-ExtensionList (Get-RepoFile 'extensions.txt')
 
   if ($Minimal) { $wanted = @('core') }
+  elseif (($Sections -join ',').Trim().ToLower() -eq 'all') { $wanted = @($list.Keys) }
   elseif ($Sections.Count -gt 0) {
     $wanted = @('core') + ($Sections | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
   }
@@ -212,8 +221,27 @@ if (-not $SkipSettings) {
 Write-Step 'Font'
 if (Test-FontInstalled 'Cascadia Code') { Write-Ok 'Cascadia Code is installed' }
 else {
-  Write-Warn2 'Cascadia Code not found. Download: https://github.com/microsoft/cascadia-code/releases'
-  Write-Warn2 'Unzip, select the .ttf files -> right click -> "Install for all users".'
+  $wingetCmd = Get-Command winget -ErrorAction SilentlyContinue
+  if ($InstallFont -and $wingetCmd) {
+    if ($DryRun) { Write-Ok 'would run: winget install --id Microsoft.CascadiaCode -e' }
+    else {
+      & $wingetCmd.Source install --id Microsoft.CascadiaCode -e --silent --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null
+      if ($LASTEXITCODE -eq 0) { Write-Ok 'Cascadia Code installed' }
+      else {
+        Write-Warn2 'winget could not install Cascadia Code. Download: https://github.com/microsoft/cascadia-code/releases'
+        Write-Warn2 'Unzip, select the .ttf files -> right click -> "Install for all users".'
+      }
+    }
+  }
+  elseif ($InstallFont) {
+    Write-Warn2 'winget not found - update "App Installer" from the Microsoft Store or download the font manually.'
+    Write-Warn2 'https://github.com/microsoft/cascadia-code/releases'
+  }
+  else {
+    Write-Warn2 'Cascadia Code not found. Download: https://github.com/microsoft/cascadia-code/releases'
+    Write-Warn2 'Unzip, select the .ttf files -> right click -> "Install for all users".'
+    Write-Warn2 'Or re-run with -InstallFont to get it from winget.'
+  }
 }
 
 # --- next steps ---

@@ -1,0 +1,69 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell syntax
+        run: bash -n install.sh
+
+      - name: settings.json is valid JSONC
+        run: |
+          node -e '
+            const fs = require("fs");
+            const strip = (s) => s.replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/,(\s*})/g, "$1");
+            const settings = JSON.parse(strip(fs.readFileSync("settings.json", "utf8")));
+            if (!settings["workbench.iconTheme"]) throw new Error("settings.json is missing workbench.iconTheme");
+            console.log("settings.json ok:", Object.keys(settings).length, "keys");
+          '
+
+      - name: Extensions list
+        run: |
+          node -e '
+            const fs = require("fs");
+            const ids = [], seen = new Set(), problems = [];
+            let section = "(none)";
+            for (const raw of fs.readFileSync("extensions.txt", "utf8").split(/\r?\n/)) {
+              const line = raw.trim();
+              const head = line.match(/^#\s*\[([A-Za-z0-9_-]+)\]/);
+              if (head) { section = head[1].toLowerCase(); continue; }
+              if (!line || line.startsWith("#")) continue;
+              if (!/^[A-Za-z0-9][\w.-]*\.[A-Za-z0-9][\w.-]*$/.test(line)) problems.push(`bad id "${line}" in [${section}]`);
+              if (seen.has(line.toLowerCase())) problems.push(`duplicate "${line}"`);
+              seen.add(line.toLowerCase());
+              ids.push(line);
+            }
+            for (const req of ["miguelsolorio.symbols", "miguelsolorio.fluent-icons", "illixion.vscode-vibrancy-continued"]) {
+              if (!seen.has(req)) problems.push(`core extension missing: ${req}`);
+            }
+            if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
+            console.log("extensions.txt ok:", ids.length, "extensions");
+          '
+
+      - name: README links and placeholders
+        run: |
+          node -e '
+            const fs = require("fs");
+            // skip HTML comments so placeholder screenshots do not count as broken links
+            const readme = fs.readFileSync("README.md", "utf8").replace(/<!--[\s\S]*?-->/g, "");
+            const missing = [...readme.matchAll(/\]\(([^)#]+)\)/g)]
+              .map((m) => m[1])
+              .filter((f) => !/^[a-z]+:/i.test(f) && !fs.existsSync(f));
+            if (missing.length) { console.error("broken links:", missing.join(", ")); process.exit(1); }
+            const settings = JSON.parse(
+              fs.readFileSync("settings.json", "utf8")
+                .replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/,(\s*})/g, "$1")
+            );
+            if (!(settings["vscode_vibrancy.imports"] || []).includes("{{VIBRANCY_CSS}}")) {
+              console.error("settings.json lost the {{VIBRANCY_CSS}} placeholder in vscode_vibrancy.imports");
+              process.exit(1);
+            }
+            console.log("README ok; CSS placeholder present");
+          '

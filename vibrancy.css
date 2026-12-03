@@ -1,23 +1,33 @@
-/* Pop-ups: glass */
+/* Pop-ups: glass.
+   Tune the look with these variables - no need to edit the colours below. */
 :root,
 .monaco-workbench,
 .monaco-editor {
-  --vscode-quickInput-background: #181818c0 !important;
-  --vscode-editorWidget-background: #181818c0 !important;
-  --vscode-editorSuggestWidget-background: #181818c0 !important;
-  --vscode-editorHoverWidget-background: #181818c0 !important;
-  --vscode-notifications-background: #181818c0 !important;
+  --glass-rgb: 24 24 24;    /* background colour of pop-ups, RGB */
+  --glass-alpha: 0.75;      /* pop-up opacity: 0 = invisible, 1 = solid */
+  --menu-alpha: 0.95;       /* context-menu opacity */
+  --menu-line-alpha: 0.08;  /* borders and separators */
+  --menu-hover-alpha: 0.09; /* hovered menu item */
+  --glass-blur: 40px;       /* blur radius */
+
+  --vscode-quickInput-background: rgb(var(--glass-rgb) / var(--glass-alpha)) !important;
+  --vscode-editorWidget-background: rgb(var(--glass-rgb) / var(--glass-alpha)) !important;
+  --vscode-editorSuggestWidget-background: rgb(var(--glass-rgb) / var(--glass-alpha)) !important;
+  --vscode-editorHoverWidget-background: rgb(var(--glass-rgb) / var(--glass-alpha)) !important;
+  --vscode-notifications-background: rgb(var(--glass-rgb) / var(--glass-alpha)) !important;
+
+  --vscode-menu-background: rgb(var(--glass-rgb) / var(--menu-alpha)) !important;
+  --vscode-menu-border: rgb(255 255 255 / var(--menu-line-alpha)) !important;
+  --vscode-menu-separatorBackground: rgb(255 255 255 / var(--menu-line-alpha)) !important;
+  --vscode-menu-selectionBackground: rgb(255 255 255 / var(--menu-hover-alpha)) !important;
 }
 
-/* Context menus (everywhere, including the editor) */
-:root,
-.monaco-workbench,
-.monaco-editor,
+/* Context menus must repeat the variables: VS Code renders them in a shadow DOM. */
 .shadow-root-host {
-  --vscode-menu-background: #181818f2 !important;
-  --vscode-menu-border: #ffffff14 !important;
-  --vscode-menu-separatorBackground: #ffffff14 !important;
-  --vscode-menu-selectionBackground: #ffffff18 !important;
+  --vscode-menu-background: rgb(var(--glass-rgb) / var(--menu-alpha)) !important;
+  --vscode-menu-border: rgb(255 255 255 / var(--menu-line-alpha)) !important;
+  --vscode-menu-separatorBackground: rgb(255 255 255 / var(--menu-line-alpha)) !important;
+  --vscode-menu-selectionBackground: rgb(255 255 255 / var(--menu-hover-alpha)) !important;
 }
 
 /* Blur behind the pop-ups (context menus excluded) */
@@ -26,7 +36,7 @@
 .suggest-widget,
 .editor-widget.find-widget,
 .notification-toast {
-  backdrop-filter: blur(40px) saturate(160%) brightness(0.6) !important;
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%) brightness(0.6) !important;
   border-radius: var(--vscode-cornerRadius-large, 8px);
 }
 

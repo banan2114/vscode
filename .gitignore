@@ -1,0 +1,4 @@
+# installer backups and OS noise
+settings.backup-*.json
+.DS_Store
+Thumbs.db
