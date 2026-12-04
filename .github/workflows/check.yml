@@ -14,6 +14,41 @@ jobs:
       - name: Shell syntax
         run: bash -n install.sh
 
+      - name: PowerShell syntax and CLI stderr handling
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($f in @('install.ps1', 'export.ps1')) {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$tokens, [ref]$errors)
+            if ($errors) { $errors | ForEach-Object { Write-Error $_ }; $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+          $tmp = Join-Path ([IO.Path]::GetTempPath()) ('vscode-ci-' + [guid]::NewGuid().ToString('N'))
+          $bin = Join-Path $tmp 'bin'
+          New-Item -ItemType Directory -Force -Path $bin | Out-Null
+          $fakeCode = Join-Path $bin 'code'
+          $fakeScript = @(
+            '#!/usr/bin/env bash',
+            'echo "(node:15708) [DEP0169] DeprecationWarning: url.parse()" >&2',
+            'exit 0'
+          ) -join "`n"
+          [IO.File]::WriteAllText($fakeCode, $fakeScript + "`n")
+          chmod +x $fakeCode
+
+          $env:PATH = "$bin$([IO.Path]::PathSeparator)$env:PATH"
+          $env:APPDATA = Join-Path $tmp 'appdata'
+          $env:HOME = Join-Path $tmp 'home'
+          New-Item -ItemType Directory -Force -Path $env:HOME | Out-Null
+          & pwsh -NoProfile -File ./install.ps1 -Minimal
+          if ($LASTEXITCODE -ne 0) { throw "install.ps1 exited with $LASTEXITCODE" }
+          if (-not (Test-Path (Join-Path $env:APPDATA 'Code/User/settings.json'))) {
+            throw 'settings.json was not created'
+          }
+          Remove-Item -Recurse -Force $tmp
+          Write-Host 'PowerShell syntax and CLI stderr handling ok'
+
       - name: settings.json is valid JSONC
         run: |
           node -e '

@@ -24,6 +24,62 @@ $ErrorActionPreference = 'Stop'
 $Root = $PSScriptRoot
 if (-not $Root) { throw 'Run this script from the cloned repo: .\export.ps1' }
 
+function Invoke-Native([string]$exe, [string[]]$argList) {
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  $hasNativePref = Test-Path Variable:\PSNativeCommandUseErrorActionPreference
+  if ($hasNativePref) {
+    $prevNative = $PSNativeCommandUseErrorActionPreference
+    $PSNativeCommandUseErrorActionPreference = $false
+  }
+  try {
+    $global:LASTEXITCODE = -1
+    $raw = & $exe @argList 2>&1
+    $code = $LASTEXITCODE
+    $stdout = @($raw | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_" })
+    return @{ ExitCode = $code; Stdout = $stdout }
+  } finally {
+    $ErrorActionPreference = $prevEap
+    if ($hasNativePref) {
+      $PSNativeCommandUseErrorActionPreference = $prevNative
+    }
+  }
+}
+
+function Resolve-Editor([string]$name) {
+  $info = switch ($name) {
+    'code' {
+      @{ Dir = 'Code'; Cli = 'code'; Fallback = @(
+        "$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd",
+        "$env:ProgramFiles\Microsoft VS Code\bin\code.cmd") }
+    }
+    'code-insiders' {
+      @{ Dir = 'Code - Insiders'; Cli = 'code-insiders'; Fallback = @(
+        "$env:LOCALAPPDATA\Programs\Microsoft VS Code Insiders\bin\code-insiders.cmd",
+        "$env:ProgramFiles\Microsoft VS Code Insiders\bin\code-insiders.cmd") }
+    }
+    'codium' {
+      @{ Dir = 'VSCodium'; Cli = 'codium'; Fallback = @(
+        "$env:LOCALAPPDATA\Programs\VSCodium\bin\codium.cmd",
+        "$env:ProgramFiles\VSCodium\bin\codium.cmd") }
+    }
+    'cursor' {
+      @{ Dir = 'Cursor'; Cli = 'cursor'; Fallback = @(
+        "$env:LOCALAPPDATA\Programs\cursor\resources\app\bin\cursor.cmd",
+        "$env:ProgramFiles\Cursor\resources\app\bin\cursor.cmd") }
+    }
+  }
+
+  $cli = $null
+  $cmd = Get-Command $info.Cli -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($cmd) { $cli = $cmd.Source }
+  else {
+    foreach ($p in $info.Fallback) { if ($p -and (Test-Path $p)) { $cli = $p; break } }
+  }
+
+  return @{ Cli = $cli; UserDir = Join-Path (Join-Path $env:APPDATA $info.Dir) 'User' }
+}
+
 # Settings that are yours only and should not be shared.
 $PrivateKeys = @(
   'security.workspace.trust.enabled'
@@ -44,9 +100,8 @@ $VibrancyKeys = @(
   'terminal.background', 'editor.lineHighlightBorder'
 )
 
-$dirName = @{ 'code' = 'Code'; 'code-insiders' = 'Code - Insiders'; 'codium' = 'VSCodium'; 'cursor' = 'Cursor' }[$Editor]
-$userDir = Join-Path $env:APPDATA "$dirName\User"
-$settingsPath = Join-Path $userDir 'settings.json'
+$ed = Resolve-Editor $Editor
+$settingsPath = Join-Path $ed.UserDir 'settings.json'
 if (-not (Test-Path $settingsPath)) { throw "settings.json not found: $settingsPath" }
 
 function Write-Utf8NoBom([string]$path, [string]$text) {
@@ -103,18 +158,23 @@ Write-Utf8NoBom (Join-Path $Root 'settings.json') $text
 Write-Host "[ok] settings.json <- $settingsPath" -ForegroundColor Green
 
 # --- extensions diff ---
-$listed = @(Get-Content (Join-Path $Root 'extensions.txt') |
-  ForEach-Object { $_.Trim() } |
-  Where-Object { $_ -and -not $_.StartsWith('#') } |
-  ForEach-Object { $_.ToLower() })
-$installed = @(& $Editor --list-extensions | ForEach-Object { $_.Trim().ToLower() })
+if (-not $ed.Cli) {
+  Write-Host "`n[!]  '$Editor' CLI not found - skipping extensions diff" -ForegroundColor Yellow
+} else {
+  $listed = @(Get-Content (Join-Path $Root 'extensions.txt') |
+    ForEach-Object { $_.Trim() } |
+    Where-Object { $_ -and -not $_.StartsWith('#') } |
+    ForEach-Object { $_.ToLower() })
+  $extRes = Invoke-Native $ed.Cli @('--list-extensions')
+  $installed = @($extRes.Stdout | ForEach-Object { $_.Trim().ToLower() } | Where-Object { $_ })
 
-$notListed = $installed | Where-Object { $listed -notcontains $_ }
-$notInstalled = $listed | Where-Object { $installed -notcontains $_ }
+  $notListed = $installed | Where-Object { $listed -notcontains $_ }
+  $notInstalled = $listed | Where-Object { $installed -notcontains $_ }
 
-Write-Host "`nInstalled but not in extensions.txt (add to a section or to [personal]):" -ForegroundColor Cyan
-if ($notListed) { $notListed | ForEach-Object { Write-Host "  + $_" } } else { Write-Host '  (none)' }
-Write-Host "In extensions.txt but not installed:" -ForegroundColor Cyan
-if ($notInstalled) { $notInstalled | ForEach-Object { Write-Host "  - $_" } } else { Write-Host '  (none)' }
+  Write-Host "`nInstalled but not in extensions.txt (add to a section or to [personal]):" -ForegroundColor Cyan
+  if ($notListed) { $notListed | ForEach-Object { Write-Host "  + $_" } } else { Write-Host '  (none)' }
+  Write-Host "In extensions.txt but not installed:" -ForegroundColor Cyan
+  if ($notInstalled) { $notInstalled | ForEach-Object { Write-Host "  - $_" } } else { Write-Host '  (none)' }
+}
 
 Write-Host "`nDone. Review with 'git diff' and commit." -ForegroundColor Magenta
