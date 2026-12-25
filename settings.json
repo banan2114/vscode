@@ -63,6 +63,7 @@
   "window.titleBarStyle": "custom",
   "window.title": "${dirty}${activeEditorShort}",
   "workbench.activityBar.location": "top",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
   "workbench.sideBar.location": "left",
   "workbench.statusBar.visible": false,
   "workbench.layoutControl.enabled": false,
